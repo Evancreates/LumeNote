@@ -3,6 +3,13 @@
   "name": "lumenote-download",
   "main": "src/index.js",
   "compatibility_date": "2026-07-29",
+  "d1_databases": [
+    {
+      "binding": "ANALYTICS",
+      "database_name": "lumenote-analytics",
+      "database_id": "b9d5f7d7-cb74-4ef3-8fd6-9e2b1269ca36"
+    }
+  ],
   "routes": [
     {
       "pattern": "lumenote-download.haiyne.cn",

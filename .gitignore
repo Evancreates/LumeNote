@@ -32,3 +32,4 @@ Thumbs.db
 **/*.apk
 !lumenote-site/downloads/LumeNote.apk
 !lumenote-site/downloads/LumeNote-1.0.24.apk
+!lumenote-site/downloads/LumeNote-1.0.25.apk

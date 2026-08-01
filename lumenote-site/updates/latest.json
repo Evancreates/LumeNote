@@ -1,7 +1,7 @@
 {
-  "versionCode": 26,
-  "versionName": "1.0.24",
-  "apkUrl": "https://lumenote-download.haiyne.cn/LumeNote-1.0.24.apk",
-  "sha256": "B065CB95FD88B5A9DEC595489541B0D0A0511AB8C9CABE429293865EA8FE9CCC",
-  "releaseNotes": "修复核心提醒链路：移除会导致通知发布异常和进程闪退的气泡元数据；改用稳定的系统闹钟通知与全新高优先级频道；通知发布和闹钟接收器增加双重异常保护。APP 前台增加 1 秒级提醒看门狗，系统闹钟漏发时会真正发出声音和弹窗，不再只延迟改变卡片状态。升级继续保留全部用户数据与设置。"
+  "versionCode": 27,
+  "versionName": "1.0.25",
+  "apkUrl": "https://lumenote-download.haiyne.cn/LumeNote-1.0.25.apk",
+  "sha256": "0E99E6FB040384412B8865F733B9A6D3C3BC1A65100BFCEAF55AD530F4D34B7D",
+  "releaseNotes": "增加匿名安装与活跃统计：仅上报随机安装实例、应用版本和最近活跃时间，不读取笔记、设备硬件标识或个人信息；统计失败不会影响提醒、下载或启动。产品功能和界面保持不变，升级继续保留全部用户数据与设置。"
 }

@@ -1,6 +1,7 @@
 package com.lumenote.app
 
 import android.app.Application
+import com.lumenote.app.analytics.InstallAnalyticsReporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,6 +23,12 @@ class LumeNoteApplication : Application() {
             // reminder delivery. Remove the legacy persisted network job; update
             // checks remain available explicitly from Settings.
             container.updateCheckScheduler.cancel()
+            applicationScope.launch {
+                // Anonymous install health only: a random app-instance UUID,
+                // version, and at-most-daily last-seen heartbeat. Reporting is
+                // best-effort and never blocks reminders or application start.
+                InstallAnalyticsReporter(this@LumeNoteApplication).reportIfDue()
+            }
         }
         applicationScope.launch {
             // AlarmManager already keeps future alarms while the app process is gone.

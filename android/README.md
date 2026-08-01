@@ -1,6 +1,6 @@
 # LumeNote Android / 荧光笔记
 
-LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版为 **1.0.24 / versionCode 26**，包名为 `com.lumenote.app`，支持 Android 8.0（API 26）及以上系统。
+LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版为 **1.0.25 / versionCode 27**，包名为 `com.lumenote.app`，支持 Android 8.0（API 26）及以上系统。
 
 ## 当前成果
 
@@ -11,6 +11,7 @@ LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版�
 - 精确闹钟、通知动作、连续催办、开机/升级/时间与时区变化后的计划恢复。
 - 简体中文、繁体中文和英文；系统/浅色/深色主题；多种应用内与系统提醒声音。
 - 应用内 HTTPS 更新检查、版本化 APK 下载和覆盖安装。
+- 后台匿名安装心跳：随机应用实例 UUID、版本和最近活跃时间，每 24 小时最多一次；不读取用户内容或硬件标识。
 - 正式产品页：<https://lumenote.haiyne.cn/>。
 
 ## 技术基线
@@ -26,10 +27,9 @@ LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版�
 
 2026-08-01 在 Windows 上执行 `testDebugUnitTest assembleRelease`：
 
-- 30 项单元测试通过，0 失败、0 错误。
-- 干净构建的包名、版本、486 个 ZIP 条目内容和签名证书均与线上 1.0.24 一致。
-- APK Signature Scheme v2 的签名块会使重新签名后的整包 SHA-256 不同，因此已发布 APK 是 1.0.24 的唯一冻结制品，不得用重构建包覆盖。
-- APK SHA-256：`B065CB95FD88B5A9DEC595489541B0D0A0511AB8C9CABE429293865EA8FE9CCC`。
+- 33 项单元测试通过，0 失败、0 错误；Worker 4 项测试通过。
+- 正式包为 `com.lumenote.app / 1.0.25 / versionCode 27`，APK Signature Scheme v2 验证通过。
+- APK SHA-256：`0E99E6FB040384412B8865F733B9A6D3C3BC1A65100BFCEAF55AD530F4D34B7D`。
 - 签名证书 SHA-256：`E455E42BDA601B6CC9275F422BAE55B87D0B94214B6D0BF9E5999F0DC76EA50D`（RSA 4096-bit）。
 
 ## 构建
@@ -48,7 +48,7 @@ $env:LUMENOTE_SIGNING_PROPERTIES='C:\secure\lumenote-production-signing.properti
 .\gradlew.bat testDebugUnitTest assembleRelease "-PLUMENOTE_SIGNING_PROPERTIES=$env:LUMENOTE_SIGNING_PROPERTIES"
 ```
 
-不要把 `.properties`、`.keystore`、密码、Cloudflare Token 或 GitHub Token 放进仓库。1.0.24 已发布后不得重构建覆盖；下一次构建必须先提升 `versionCode` 和 `versionName`。
+不要把 `.properties`、`.keystore`、密码、Cloudflare Token 或 GitHub Token 放进仓库。1.0.25 发布后不得重构建覆盖；下一次构建必须先提升 `versionCode` 和 `versionName`。
 
 ## 代码结构
 
@@ -59,6 +59,7 @@ app/src/main/java/com/lumenote/app/
 ├── core/time/        # 重复规则与时间计算
 ├── data/local/       # Room 数据库与 DAO
 ├── data/preferences/ # DataStore 设置
+├── analytics/        # 匿名安装实例与每日活跃心跳
 ├── reminder/         # 闹钟、通知、接收器和恢复
 ├── update/           # 更新检查与 APK 安装
 └── ui/               # Compose 页面、组件、主题和 ViewModel

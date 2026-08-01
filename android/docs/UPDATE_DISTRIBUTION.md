@@ -1,6 +1,6 @@
 # Android 直装更新与官网发布
 
-当前正式版为 **1.0.24 / versionCode 26**。本流程同时覆盖 Android、产品页、更新清单和 Range Worker；任一环节未验证，都不算发布完成。
+当前正式版为 **1.0.25 / versionCode 27**。本流程同时覆盖 Android、产品页、更新清单、匿名统计和 Range Worker；任一环节未验证，都不算发布完成。
 
 ## 凭据准备
 
@@ -66,14 +66,15 @@ lumenote-site/downloads/LumeNote-x.y.z.apk
 lumenote-site/downloads/LumeNote.apk
 ```
 
-然后保持下面四处的版本、URL 和 SHA-256 完全一致：
+然后保持下面三处的版本、URL 和 SHA-256 完全一致：
 
 ```text
-lumenote-site/index.html
 lumenote-site/updates/latest.json
 lumenote-download-worker/src/index.js
 lumenote-site/README.md
 ```
+
+产品页 `index.html` 只使用稳定地址 `https://lumenote-download.haiyne.cn/LumeNote.apk`，页面不显示版本号，后续发布无需修改可见文案。
 
 不要发布 `app-debug.apk`，不要在相同版本化文件名下覆盖不同二进制。
 
