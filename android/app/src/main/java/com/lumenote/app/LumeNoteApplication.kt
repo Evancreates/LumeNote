@@ -1,0 +1,36 @@
+package com.lumenote.app
+
+import android.app.Application
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class LumeNoteApplication : Application() {
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        container.notificationPublisher.createChannels()
+        container.updateNotificationPublisher.createChannel()
+        if (!BuildConfig.DEBUG) {
+            // A closed/background app is reserved exclusively for time-critical
+            // reminder delivery. Remove the legacy persisted network job; update
+            // checks remain available explicitly from Settings.
+            container.updateCheckScheduler.cancel()
+        }
+        applicationScope.launch {
+            // AlarmManager already keeps future alarms while the app process is gone.
+            // Restore their schedule on launch, but do not re-post every historical
+            // active/overdue notification at once. Existing notifications remain in
+            // the system tray and future nag alarms continue normally.
+            container.reminderCoordinator.restoreSchedules(
+                publishExistingNotifications = false,
+            )
+        }
+    }
+}
