@@ -1,0 +1,19 @@
+.gradle/
+.idea/
+.kotlin/
+build/
+**/build/
+local.properties
+*.iml
+*.jks
+*.keystore
+.DS_Store
+.tooling/
+.artifacts/
+
+# Local emulator evidence and one-off notification test outputs.
+/live-*
+/lumenote-*
+/notification-*
+/current-test.db
+/reminder-confirm-live.png

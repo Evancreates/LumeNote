@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="lumenote_purple">#6738E0</color>
+  <color name="lumenote_notification_green">#07C160</color>
+  <color name="lumenote_logo_purple">#7A5EED</color>
+  <!-- Fill the adaptive mask with the logo purple. This removes the pale
+       launcher frame reliably; the system remains free to apply its own
+       device-wide icon mask (circle, squircle, or rounded square). -->
+  <color name="lumenote_icon_background">#7A5EED</color>
+</resources>

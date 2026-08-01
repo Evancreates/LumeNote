@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lumenote-download",
+  "main": "src/index.js",
+  "compatibility_date": "2026-07-29",
+  "routes": [
+    {
+      "pattern": "lumenote-download.haiyne.cn",
+      "custom_domain": true
+    }
+  ]
+}
