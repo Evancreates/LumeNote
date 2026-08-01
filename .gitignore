@@ -1,0 +1,34 @@
+# Operating systems and editors
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+
+# Local environment and credentials
+**/local.properties
+**/.env
+**/.env.*
+!**/.env.example
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pem
+**/*.key
+
+# Generated state
+**/.gradle/
+**/.kotlin/
+**/.tooling/
+**/.artifacts/
+**/.wrangler/
+**/node_modules/
+**/build/
+**/dist/
+**/*.log
+**/*.tmp
+**/*.db
+
+# Android binaries: preserve only the frozen current release artifacts.
+**/*.apk
+!lumenote-site/downloads/LumeNote.apk
+!lumenote-site/downloads/LumeNote-1.0.24.apk
