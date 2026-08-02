@@ -1,14 +1,24 @@
 # Android 直装更新与官网发布
 
-当前正式版为 **1.0.25 / versionCode 27**。本流程同时覆盖 Android、产品页、更新清单、匿名统计和 Range Worker；任一环节未验证，都不算发布完成。
+当前正式版为 **1.0.26 / versionCode 28**。本流程同时覆盖 Android、产品页、更新清单、匿名统计和 Range Worker；任一环节未验证，都不算发布完成。
+
+## 更新文案固定规则
+
+除非用户明确要求公开具体改动，所有对用户展示的更新说明只使用概括性表述，不列出功能、权限、厂商适配、技术实现或问题细节。默认文案为：
+
+```text
+修复部分已知问题，优化部分功能，提升版本稳定性和使用体验。
+```
+
+`latest.json`、GitHub Release、应用内更新提示及其他公开渠道必须使用同一类模糊文案；发布文档和内部代码注释仍可保留必要的技术细节。
 
 ## 凭据准备
 
 本机正式签名材料位于仓库外：
 
 ```text
-C:\secure\lumenote-production-signing.properties
-C:\secure\lumenote-production-release.keystore
+C:\Users\47547\Documents\LumeNote Signing\lumenote-production-signing.properties
+C:\Users\47547\Documents\LumeNote Signing\lumenote-production-release.keystore
 ```
 
 Cloudflare 本地发布使用 Wrangler OAuth：
@@ -41,7 +51,7 @@ app/build.gradle.kts
 
 ```powershell
 $env:JAVA_HOME='C:\path\to\jdk-17'
-$env:LUMENOTE_SIGNING_PROPERTIES='C:\secure\lumenote-production-signing.properties'
+$env:LUMENOTE_SIGNING_PROPERTIES='C:\Users\47547\Documents\LumeNote Signing\lumenote-production-signing.properties'
 .\gradlew.bat clean testDebugUnitTest assembleRelease "-PLUMENOTE_SIGNING_PROPERTIES=$env:LUMENOTE_SIGNING_PROPERTIES"
 ```
 

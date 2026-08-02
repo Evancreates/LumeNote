@@ -15,8 +15,8 @@ providers.gradleProperty("LUMENOTE_SIGNING_PROPERTIES").orNull?.let { path ->
     }
 }
 
-val releaseVersionCode = providers.gradleProperty("LUMENOTE_VERSION_CODE").orElse("27").get().toInt()
-val releaseVersionName = providers.gradleProperty("LUMENOTE_VERSION_NAME").orElse("1.0.25").get()
+val releaseVersionCode = providers.gradleProperty("LUMENOTE_VERSION_CODE").orElse("28").get().toInt()
+val releaseVersionName = providers.gradleProperty("LUMENOTE_VERSION_NAME").orElse("1.0.26").get()
 val releaseUpdateManifestUrl = "https://lumenote.haiyne.cn/updates/latest.json"
 
 plugins {
