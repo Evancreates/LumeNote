@@ -202,7 +202,7 @@ fun LumeNoteApp(
     var pendingPermissionStepNames by rememberSaveable {
         mutableStateOf(emptyList<String>())
     }
-    var permissionGuideTotalSteps by rememberSaveable { mutableStateOf(0) }
+    var backgroundPermissionWarningVisible by rememberSaveable { mutableStateOf(false) }
     var initialPermissionGuideEvaluated by rememberSaveable { mutableStateOf(false) }
     var reminderPermissionRepairRequested by rememberSaveable { mutableStateOf(false) }
     var openUpdatePage by rememberSaveable { mutableStateOf(false) }
@@ -326,7 +326,6 @@ fun LumeNoteApp(
                 } else {
                     permissionGuideModeName = PermissionGuideMode.INITIAL_INSTALL.name
                     pendingPermissionStepNames = currentlyNeededPermissionSteps.map { it.name }
-                    permissionGuideTotalSteps = currentlyNeededPermissionSteps.size
                 }
             }
         }
@@ -342,7 +341,6 @@ fun LumeNoteApp(
             if (currentlyNeededPermissionSteps.isNotEmpty()) {
                 permissionGuideModeName = PermissionGuideMode.REMINDER_REPAIR.name
                 pendingPermissionStepNames = currentlyNeededPermissionSteps.map { it.name }
-                permissionGuideTotalSteps = currentlyNeededPermissionSteps.size
             }
         }
     }
@@ -351,11 +349,12 @@ fun LumeNoteApp(
         if (permissionGuideMode == PermissionGuideMode.INITIAL_INSTALL) {
             permissionPreferences.initialPermissionGuideCompleted = true
         }
+        backgroundPermissionWarningVisible = false
         permissionGuideModeName = null
         pendingPermissionStepNames = emptyList()
-        permissionGuideTotalSteps = 0
     }
     val advancePermissionGuide: (Boolean) -> Unit = { completedCurrentStep ->
+        backgroundPermissionWarningVisible = false
         if (
             completedCurrentStep &&
             currentPermissionStep == ReminderPermissionStep.BACKGROUND_STARTUP
@@ -725,58 +724,74 @@ fun LumeNoteApp(
     }
     if (permissionGuideMode != null) {
         currentPermissionStep?.let { step ->
-            ReminderPermissionDialog(
-                step = step,
-                oemMessageResource = oemStartupManager.setupMessageResource,
-                currentStepNumber = permissionGuideTotalSteps - pendingPermissionStepNames.size + 1,
-                totalSteps = permissionGuideTotalSteps,
-                onEnable = {
-                    advancePermissionGuide(true)
-                    when (step) {
-                        ReminderPermissionStep.NOTIFICATIONS -> requestNotificationAccess()
-                        ReminderPermissionStep.NOTIFICATION_CHANNEL -> launchSystemSettings(
+            val enablePermissionStep: (ReminderPermissionStep) -> Unit = { permissionStep ->
+                advancePermissionGuide(true)
+                when (permissionStep) {
+                    ReminderPermissionStep.NOTIFICATIONS -> requestNotificationAccess()
+                    ReminderPermissionStep.NOTIFICATION_CHANNEL -> launchSystemSettings(
+                        context = context,
+                        launcher = systemSettingsLauncher,
+                        preferredIntent = reminderChannelSettingsIntent(
                             context = context,
-                            launcher = systemSettingsLauncher,
-                            preferredIntent = reminderChannelSettingsIntent(
-                                context = context,
-                                sound = state.settings.sound,
-                                vibrationEnabled = state.settings.vibrationEnabled,
-                            ),
-                        )
-                        ReminderPermissionStep.EXACT_ALARMS -> launchSystemSettings(
-                            context = context,
-                            launcher = systemSettingsLauncher,
-                            preferredIntent = viewModel.exactAlarmSettingsIntent(),
-                        )
-                        ReminderPermissionStep.FULL_SCREEN -> launchSystemSettings(
-                            context = context,
-                            launcher = systemSettingsLauncher,
-                            preferredIntent = if (Build.VERSION.SDK_INT >= 34) {
-                                Intent(
-                                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                                    "package:${context.packageName}".toUri(),
-                                )
-                            } else {
-                                null
-                            },
-                        )
-                        ReminderPermissionStep.BACKGROUND_STARTUP -> {
-                            launchSystemSettings(
-                                context = context,
-                                launcher = systemSettingsLauncher,
-                                preferredIntent = oemStartupManager.settingsIntent(),
+                            sound = state.settings.sound,
+                            vibrationEnabled = state.settings.vibrationEnabled,
+                        ),
+                    )
+                    ReminderPermissionStep.EXACT_ALARMS -> launchSystemSettings(
+                        context = context,
+                        launcher = systemSettingsLauncher,
+                        preferredIntent = viewModel.exactAlarmSettingsIntent(),
+                    )
+                    ReminderPermissionStep.FULL_SCREEN -> launchSystemSettings(
+                        context = context,
+                        launcher = systemSettingsLauncher,
+                        preferredIntent = if (Build.VERSION.SDK_INT >= 34) {
+                            Intent(
+                                Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                "package:${context.packageName}".toUri(),
                             )
+                        } else {
+                            null
+                        },
+                    )
+                    ReminderPermissionStep.BACKGROUND_STARTUP -> launchSystemSettings(
+                        context = context,
+                        launcher = systemSettingsLauncher,
+                        preferredIntent = oemStartupManager.settingsIntent(),
+                    )
+                }
+            }
+            if (
+                step == ReminderPermissionStep.BACKGROUND_STARTUP &&
+                backgroundPermissionWarningVisible
+            ) {
+                BackgroundPermissionWarningDialog(
+                    onOpenSettings = {
+                        enablePermissionStep(ReminderPermissionStep.BACKGROUND_STARTUP)
+                    },
+                    onIgnore = {
+                        if (permissionGuideMode == PermissionGuideMode.INITIAL_INSTALL) {
+                            advancePermissionGuide(false)
+                        } else {
+                            finishPermissionGuide()
                         }
-                    }
-                },
-                onLater = {
-                    if (permissionGuideMode == PermissionGuideMode.INITIAL_INSTALL) {
-                        advancePermissionGuide(false)
-                    } else {
-                        finishPermissionGuide()
-                    }
-                },
-            )
+                    },
+                )
+            } else {
+                ReminderPermissionDialog(
+                    step = step,
+                    onEnable = { enablePermissionStep(step) },
+                    onLater = {
+                        if (step == ReminderPermissionStep.BACKGROUND_STARTUP) {
+                            backgroundPermissionWarningVisible = true
+                        } else if (permissionGuideMode == PermissionGuideMode.INITIAL_INSTALL) {
+                            advancePermissionGuide(false)
+                        } else {
+                            finishPermissionGuide()
+                        }
+                    },
+                )
+            }
         }
     } else {
         updatePrompt?.let { update ->
@@ -797,9 +812,6 @@ fun LumeNoteApp(
 @Composable
 private fun ReminderPermissionDialog(
     step: ReminderPermissionStep,
-    oemMessageResource: Int,
-    currentStepNumber: Int,
-    totalSteps: Int,
     onEnable: () -> Unit,
     onLater: () -> Unit,
 ) {
@@ -818,43 +830,82 @@ private fun ReminderPermissionDialog(
             ReminderPermissionStep.NOTIFICATION_CHANNEL -> R.string.reminder_channel_permission_message
             ReminderPermissionStep.EXACT_ALARMS -> R.string.exact_alarm_permission_message
             ReminderPermissionStep.FULL_SCREEN -> R.string.full_screen_permission_message
-            ReminderPermissionStep.BACKGROUND_STARTUP -> oemMessageResource
+            ReminderPermissionStep.BACKGROUND_STARTUP -> R.string.oem_startup_message
         },
     )
 
     LumeGlassDialog(
         onDismissRequest = onLater,
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(
-                        R.string.permission_guide_progress,
-                        currentStepNumber,
-                        totalSteps,
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = LumeBlue,
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Normal,
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
         },
         content = {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (step == ReminderPermissionStep.BACKGROUND_STARTUP) {
+                    Text(
+                        text = stringResource(R.string.oem_startup_privacy_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    )
+                }
+            }
         },
         actions = {
             TextButton(onClick = onLater) {
                 Text(stringResource(R.string.permission_guide_later), color = LumeBlue)
             }
             TextButton(onClick = onEnable) {
-                Text(stringResource(R.string.system_requirement_action), color = LumeBlue)
+                Text(
+                    text = stringResource(
+                        if (step == ReminderPermissionStep.BACKGROUND_STARTUP) {
+                            R.string.permission_guide_go_to_settings
+                        } else {
+                            R.string.system_requirement_action
+                        },
+                    ),
+                    color = LumeBlue,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun BackgroundPermissionWarningDialog(
+    onOpenSettings: () -> Unit,
+    onIgnore: () -> Unit,
+) {
+    LumeGlassDialog(
+        onDismissRequest = onIgnore,
+        title = {
+            Text(
+                text = stringResource(R.string.background_permission_warning_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        content = {
+            Text(
+                text = stringResource(R.string.background_permission_warning_message),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        actions = {
+            TextButton(onClick = onOpenSettings) {
+                Text(stringResource(R.string.permission_guide_go_to_settings), color = LumeBlue)
+            }
+            TextButton(onClick = onIgnore) {
+                Text(stringResource(R.string.permission_guide_ignore), color = LumeBlue)
             }
         },
     )

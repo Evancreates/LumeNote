@@ -1,7 +1,7 @@
 {
-  "versionCode": 30,
-  "versionName": "1.0.28",
-  "apkUrl": "https://lumenote-download.haiyne.cn/LumeNote-1.0.28.apk",
-  "sha256": "45E995A6EA7D385DBE06F5918E291A0DDBED173B19C0A89FCB16FF54F6886FAA",
+  "versionCode": 31,
+  "versionName": "1.0.29",
+  "apkUrl": "https://lumenote-download.haiyne.cn/LumeNote-1.0.29.apk",
+  "sha256": "25BCADE0830F3605AA8180A88B0C05FE086A6B0DA8581C69B4797BBBE341815E",
   "releaseNotes": "修复部分已知问题，优化部分功能，提升版本稳定性和使用体验。"
 }
