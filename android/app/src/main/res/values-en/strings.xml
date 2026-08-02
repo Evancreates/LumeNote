@@ -13,6 +13,20 @@
   <string name="exact_alarm_permission_message">Exact alarms let a 3:00 reminder fire at 3:00 instead of being deferred by Android. Allow LumeNote to set alarms and reminders in system settings.</string>
   <string name="full_screen_permission_title">Allow lock-screen reminders</string>
   <string name="full_screen_permission_message">Allow LumeNote to use full-screen reminders in system settings so it can wake the screen while locked.</string>
+  <string name="system_requirement_completed">Done</string>
+  <string name="oem_startup_title">One-time background protection</string>
+  <string name="oem_startup_message">Allow LumeNote to auto-start and run in the background on the system page. Android pauses every app after Force stop; opening LumeNote restores reminders.</string>
+  <string name="oem_startup_message_huawei">Huawei/EMUI/HarmonyOS 4: turn off automatic management for LumeNote, then allow auto-start, secondary launch, and background activity. HarmonyOS 5+ manages this automatically when the controls are absent.</string>
+  <string name="oem_startup_message_honor">HONOR/MagicOS: turn off automatic management for LumeNote, then allow auto-start, secondary launch, and background activity.</string>
+  <string name="oem_startup_message_xiaomi">Xiaomi/REDMI/HyperOS: enable Auto-start, set Battery saver to No restrictions, and allow floating and lock-screen notifications for LumeNote.</string>
+  <string name="oem_startup_message_vivo">vivo/iQOO/OriginOS: enable Auto-start and High background power usage, then allow floating and lock-screen notifications for LumeNote.</string>
+  <string name="oem_startup_message_oplus">OPPO/OnePlus/realme: allow auto-start and background activity, remove battery restrictions, and allow banner and lock-screen notifications for LumeNote.</string>
+  <string name="oem_startup_message_meizu">Meizu/Flyme: allow LumeNote to auto-start and run in the background, then allow floating and lock-screen notifications.</string>
+  <string name="background_protection_title">Background &amp; auto-start protection</string>
+  <string name="background_protection_description">Recheck after a system update or if reminders are delayed</string>
+  <string name="update_prompt_title">A new version is available</string>
+  <string name="update_prompt_message">LumeNote %1$s is ready. Open the update page to download and install it.</string>
+  <string name="update_prompt_action">Open update</string>
   <string name="tab_today">Today</string><string name="tab_schedule">Schedule</string><string name="tab_my">My</string>
   <string name="records">Records</string><string name="settings">Settings</string>
   <string name="today_heading">Today</string><string name="today_greeting">Write down what needs to happen</string>

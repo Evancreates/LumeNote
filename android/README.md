@@ -1,6 +1,6 @@
 # LumeNote Android / 荧光笔记
 
-LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版为 **1.0.25 / versionCode 27**，包名为 `com.lumenote.app`，支持 Android 8.0（API 26）及以上系统。
+LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版为 **1.0.26 / versionCode 28**，包名为 `com.lumenote.app`，支持 Android 8.0（API 26）及以上系统。
 
 ## 当前成果
 
@@ -25,11 +25,11 @@ LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版�
 
 ## 已验证基线
 
-2026-08-01 在 Windows 上执行 `testDebugUnitTest assembleRelease`：
+2026-08-02 在 Windows 上执行 `clean testDebugUnitTest lintDebug assembleRelease`：
 
-- 33 项单元测试通过，0 失败、0 错误；Worker 4 项测试通过。
-- 正式包为 `com.lumenote.app / 1.0.25 / versionCode 27`，APK Signature Scheme v2 验证通过。
-- APK SHA-256：`0E99E6FB040384412B8865F733B9A6D3C3BC1A65100BFCEAF55AD530F4D34B7D`。
+- 37 项单元测试通过，0 失败、0 错误；Android Lint 0 错误；Worker 4 项测试通过。
+- 正式包为 `com.lumenote.app / 1.0.26 / versionCode 28`，APK Signature Scheme v2 验证通过。
+- APK SHA-256：`E66C50766268D2D249D1C3871900F53EB032F2DEB3B625403EAEECFE3C51C463`。
 - 签名证书 SHA-256：`E455E42BDA601B6CC9275F422BAE55B87D0B94214B6D0BF9E5999F0DC76EA50D`（RSA 4096-bit）。
 
 ## 构建
@@ -48,7 +48,7 @@ $env:LUMENOTE_SIGNING_PROPERTIES='C:\secure\lumenote-production-signing.properti
 .\gradlew.bat testDebugUnitTest assembleRelease "-PLUMENOTE_SIGNING_PROPERTIES=$env:LUMENOTE_SIGNING_PROPERTIES"
 ```
 
-不要把 `.properties`、`.keystore`、密码、Cloudflare Token 或 GitHub Token 放进仓库。1.0.25 发布后不得重构建覆盖；下一次构建必须先提升 `versionCode` 和 `versionName`。
+不要把 `.properties`、`.keystore`、密码、Cloudflare Token 或 GitHub Token 放进仓库。1.0.26 发布后不得重构建覆盖；下一次构建必须先提升 `versionCode` 和 `versionName`。
 
 ## 代码结构
 

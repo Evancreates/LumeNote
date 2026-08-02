@@ -1,5 +1,6 @@
 package com.lumenote.app.update
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -90,6 +91,7 @@ class UpdateNotificationPublisher(private val context: Context) {
         }
     }
 
+    @SuppressLint("MissingPermission") // canPostNotifications() checks POST_NOTIFICATIONS first.
     fun notifyIfNew(update: AppUpdateInfo) {
         if (!canPostNotifications()) return
         if (update.versionCode <= preferences.getInt(LAST_NOTIFIED_VERSION_CODE, 0)) return

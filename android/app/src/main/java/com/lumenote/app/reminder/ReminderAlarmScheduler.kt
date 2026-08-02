@@ -94,23 +94,32 @@ class AndroidAlarmScheduler(
     ) {
         val triggerAtMillis = at.toEpochMilli().coerceAtLeast(System.currentTimeMillis() + 500L)
         val operation = pendingIntent(reminderId, kind)
-        if (canScheduleExactAlarms()) {
-            if (kind == AlarmKind.PRIMARY || kind == AlarmKind.NAG) {
-                // Primary and follow-up reminders are both user-visible alarm
-                // work. Alarm-clock scheduling wakes the device even after the
-                // app process has been removed from Recents.
-                alarmManager.setAlarmClock(
-                    AlarmManager.AlarmClockInfo(triggerAtMillis, showReminderIntent(reminderId)),
-                    operation,
-                )
-            } else {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerAtMillis,
-                    operation,
-                )
-            }
+        val exactRequested = canScheduleExactAlarms()
+        val exactScheduled = if (exactRequested) {
+            runCatching {
+                if (kind == AlarmKind.PRIMARY || kind == AlarmKind.NAG) {
+                    // Alarm-clock alarms are user-visible, wake from Doze, and
+                    // survive removing the app process from Recents.
+                    alarmManager.setAlarmClock(
+                        AlarmManager.AlarmClockInfo(triggerAtMillis, showReminderIntent(reminderId)),
+                        operation,
+                    )
+                } else {
+                    alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerAtMillis,
+                        operation,
+                    )
+                }
+            }.onFailure { error ->
+                Log.w(LOG_TAG, "Exact alarm rejected; using an idle-safe fallback", error)
+            }.isSuccess
         } else {
+            false
+        }
+        if (!exactScheduled) {
+            // A permission can change between the capability check and the API
+            // call. Never lose the reminder because of that race.
             alarmManager.setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
                 triggerAtMillis,
@@ -120,7 +129,7 @@ class AndroidAlarmScheduler(
         Log.i(
             LOG_TAG,
             "Scheduled ${kind.wireValue} reminder $reminderId at $at " +
-                "(exact=${canScheduleExactAlarms()})",
+                "(exact=$exactScheduled)",
         )
     }
 
@@ -143,6 +152,7 @@ class AndroidAlarmScheduler(
     ): PendingIntent {
         val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
             action = ReminderAlarmReceiver.ACTION_FIRE
+            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             data = Uri.Builder()
                 .scheme("lumenote")
                 .authority("alarm")

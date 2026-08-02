@@ -1,6 +1,7 @@
 package com.lumenote.app.reminder
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -56,6 +57,11 @@ class AndroidReminderNotificationPublisher(
                         null
                     }
                     setShowBadge(true)
+                    enableLights(true)
+                    lightColor = ContextCompat.getColor(
+                        context,
+                        R.color.lumenote_notification_green,
+                    )
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                         // Expose the channel to Android's bubbles controls. The
                         // user still owns the final system-level bubbles choice.
@@ -69,6 +75,7 @@ class AndroidReminderNotificationPublisher(
         }
     }
 
+    @SuppressLint("MissingPermission") // canPostNotifications() checks POST_NOTIFICATIONS first.
     override fun publish(
         reminder: Reminder,
         settings: AppSettings,
@@ -120,6 +127,9 @@ class AndroidReminderNotificationPublisher(
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setWhen(reminder.triggerTime.toEpochMilli())
+                .setShowWhen(true)
+                .setLocalOnly(true)
                 .setAutoCancel(false)
                 .setOngoing(reminder.status == com.lumenote.app.core.model.ReminderStatus.TRIGGERED)
                 .addAction(notificationAction(reminder.id, ACTION_COMPLETE, R.drawable.ic_done, R.string.action_complete))
@@ -209,7 +219,7 @@ class AndroidReminderNotificationPublisher(
     // Sound and vibration are immutable after Android creates a notification
     // channel, so each user-selectable combination receives a stable channel.
     private fun channelId(sound: ReminderSound, vibrationEnabled: Boolean): String =
-        "lumenote_reminders_v6_${sound.wireValue}_${if (vibrationEnabled) "vibrate" else "quiet"}"
+        "lumenote_reminders_v7_${sound.wireValue}_${if (vibrationEnabled) "vibrate" else "quiet"}"
 
     private fun canUseFullScreenIntent(): Boolean =
         android.os.Build.VERSION.SDK_INT < 34 ||
@@ -227,12 +237,14 @@ class AndroidReminderNotificationPublisher(
 
     private fun audioAttributes(sound: ReminderSound): AudioAttributes =
         AudioAttributes.Builder()
+            // Every non-silent LumeNote alert represents a user-scheduled
+            // alarm. USAGE_ALARM keeps it on the OEMs' time-critical audio path
+            // instead of treating it as ordinary background messaging.
             .setUsage(
-                when (sound) {
-                    ReminderSound.SYSTEM_NOTIFICATION -> AudioAttributes.USAGE_NOTIFICATION
-                    ReminderSound.SYSTEM_RINGTONE -> AudioAttributes.USAGE_NOTIFICATION_RINGTONE
-                    ReminderSound.SYSTEM_ALARM -> AudioAttributes.USAGE_ALARM
-                    ReminderSound.SILENT -> AudioAttributes.USAGE_UNKNOWN
+                if (sound == ReminderSound.SILENT) {
+                    AudioAttributes.USAGE_UNKNOWN
+                } else {
+                    AudioAttributes.USAGE_ALARM
                 },
             )
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)

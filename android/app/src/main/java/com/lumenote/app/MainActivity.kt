@@ -1,13 +1,13 @@
 package com.lumenote.app
 
 import android.Manifest
-import android.app.NotificationManager
 import android.os.Bundle
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,7 +49,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lumenote.app.data.preferences.ThemeMode
-import com.lumenote.app.reminder.BackgroundActivityManager
 import com.lumenote.app.reminder.OemStartupManager
 import com.lumenote.app.ui.LumeNoteApp
 import com.lumenote.app.ui.LumeNoteViewModel
@@ -63,10 +62,8 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
     private val requestedReminderId = MutableStateFlow<String?>(null)
     private val requestedUpdate = MutableStateFlow(false)
-    private val backgroundActivityAllowed = MutableStateFlow(true)
     private val notificationPermissionAllowed = MutableStateFlow(true)
     private val exactAlarmAllowed = MutableStateFlow(true)
-    private val fullScreenReminderAllowed = MutableStateFlow(true)
     private val oemStartupProtectionConfirmed = MutableStateFlow(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,13 +81,16 @@ class MainActivity : AppCompatActivity() {
                 .collectAsStateWithLifecycle(initialValue = null)
             val deepLinkedReminderId by requestedReminderId.collectAsStateWithLifecycle()
             val deepLinkedUpdate by requestedUpdate.collectAsStateWithLifecycle()
-            val backgroundAllowed by backgroundActivityAllowed.collectAsStateWithLifecycle()
             val notificationsAllowed by notificationPermissionAllowed.collectAsStateWithLifecycle()
             val exactAlarmsAllowed by exactAlarmAllowed.collectAsStateWithLifecycle()
-            val fullScreenAllowed by fullScreenReminderAllowed.collectAsStateWithLifecycle()
             val oemStartupConfirmed by oemStartupProtectionConfirmed.collectAsStateWithLifecycle()
-            val backgroundActivityManager = remember { BackgroundActivityManager(applicationContext) }
             val oemStartupManager = remember { OemStartupManager(applicationContext) }
+            var notificationPermissionRequested by remember {
+                mutableStateOf(
+                    getSharedPreferences(SETUP_PREFERENCES, MODE_PRIVATE)
+                        .getBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, false),
+                )
+            }
             val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission(),
             ) { granted ->
@@ -109,6 +109,25 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(Unit) {
                 delay(800)
                 showLaunchAnimation = false
+            }
+
+            // A single native permission prompt is the only mandatory first-run
+            // step on standard Android. Avoid an extra explanatory dialog in
+            // front of the system prompt, and never trap a user who declines it.
+            LaunchedEffect(showLaunchAnimation, notificationsAllowed, notificationPermissionRequested) {
+                if (
+                    !showLaunchAnimation &&
+                    !notificationsAllowed &&
+                    !notificationPermissionRequested &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    getSharedPreferences(SETUP_PREFERENCES, MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
+                        .apply()
+                    notificationPermissionRequested = true
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
 
             LaunchedEffect(settings?.language) {
@@ -150,40 +169,19 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (!showLaunchAnimation) {
                     when {
-                        !notificationsAllowed -> SystemRequirementDialog(
-                            title = stringResource(R.string.notification_permission_title),
-                            message = stringResource(R.string.notification_permission_message),
-                            action = stringResource(R.string.system_requirement_action),
-                            onOpenSystemSettings = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            },
-                        )
+                        // Notification permission can be enabled later from the
+                        // existing Settings switch; a denial must not block use.
+                        !notificationsAllowed -> Unit
                         !exactAlarmsAllowed -> SystemRequirementDialog(
                             title = stringResource(R.string.exact_alarm_permission_title),
                             message = stringResource(R.string.exact_alarm_permission_message),
                             action = stringResource(R.string.system_requirement_action),
                             onOpenSystemSettings = { openSystemSettings(exactAlarmSettingsIntent()) },
                         )
-                        !backgroundAllowed -> SystemRequirementDialog(
-                            title = stringResource(R.string.background_activity_title),
-                            message = stringResource(R.string.background_activity_message),
-                            action = stringResource(R.string.system_requirement_action),
-                            onOpenSystemSettings = {
-                                openSystemSettings(backgroundActivityManager.requestIntent())
-                            },
-                        )
-                        !fullScreenAllowed -> SystemRequirementDialog(
-                            title = stringResource(R.string.full_screen_permission_title),
-                            message = stringResource(R.string.full_screen_permission_message),
-                            action = stringResource(R.string.system_requirement_action),
-                            onOpenSystemSettings = { openSystemSettings(fullScreenSettingsIntent()) },
-                        )
                         oemStartupManager.needsManualStartupSetup() && !oemStartupConfirmed ->
                             ManualSystemRequirementDialog(
                                 title = stringResource(R.string.oem_startup_title),
-                                message = stringResource(R.string.oem_startup_message),
+                                message = stringResource(oemStartupManager.setupMessageResource),
                                 action = stringResource(R.string.system_requirement_action),
                                 completeAction = stringResource(R.string.system_requirement_completed),
                                 onOpenSystemSettings = {
@@ -235,21 +233,31 @@ class MainActivity : AppCompatActivity() {
     private fun applyReminderWindowBehavior(intent: Intent?) {
         val openedFromReminder = reminderIdFrom(intent) != null ||
             intent?.action == ACTION_OPEN_REMINDER
-        setShowWhenLocked(openedFromReminder)
-        setTurnScreenOn(openedFromReminder)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(openedFromReminder)
+            setTurnScreenOn(openedFromReminder)
+        } else if (openedFromReminder) {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            window.clearFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
+            )
+        }
     }
 
     private fun refreshReminderCapabilities() {
-        backgroundActivityAllowed.value = BackgroundActivityManager(this).isAllowed()
         notificationPermissionAllowed.value =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
         exactAlarmAllowed.value = (application as LumeNoteApplication)
             .container.alarmScheduler.canScheduleExactAlarms()
-        fullScreenReminderAllowed.value =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-                getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
     }
 
     /** Some OEM builds omit optional Settings activities. Never let that crash the app. */
@@ -267,11 +275,6 @@ class MainActivity : AppCompatActivity() {
         (application as LumeNoteApplication).container.alarmScheduler.exactAlarmSettingsIntent()
             ?: appDetailsSettingsIntent()
 
-    private fun fullScreenSettingsIntent(): Intent = Intent(
-        Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-        Uri.parse("package:$packageName"),
-    )
-
     private fun appDetailsSettingsIntent(): Intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.parse("package:$packageName"),
@@ -283,6 +286,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_REMINDER_ID = "reminder_id"
         private const val SETUP_PREFERENCES = "lumenote_reminder_setup"
         private const val KEY_OEM_STARTUP_PROTECTION = "oem_startup_protection_confirmed"
+        private const val KEY_NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
     }
 }
 
