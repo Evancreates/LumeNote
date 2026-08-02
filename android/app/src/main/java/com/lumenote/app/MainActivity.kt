@@ -1,16 +1,11 @@
 package com.lumenote.app
 
-import android.Manifest
 import android.os.Bundle
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
@@ -43,13 +38,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.os.LocaleListCompat
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lumenote.app.data.preferences.ThemeMode
-import com.lumenote.app.reminder.OemStartupManager
 import com.lumenote.app.ui.LumeNoteApp
 import com.lumenote.app.ui.LumeNoteViewModel
 import com.lumenote.app.ui.theme.LocalLumeDarkTheme
@@ -62,16 +55,10 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
     private val requestedReminderId = MutableStateFlow<String?>(null)
     private val requestedUpdate = MutableStateFlow(false)
-    private val notificationPermissionAllowed = MutableStateFlow(true)
-    private val exactAlarmAllowed = MutableStateFlow(true)
-    private val oemStartupProtectionConfirmed = MutableStateFlow(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyReminderWindowBehavior(intent)
-        refreshReminderCapabilities()
-        oemStartupProtectionConfirmed.value = getSharedPreferences(SETUP_PREFERENCES, MODE_PRIVATE)
-            .getBoolean(KEY_OEM_STARTUP_PROTECTION, false)
         requestedReminderId.value = reminderIdFrom(intent)
         requestedUpdate.value = isUpdateRequest(intent)
         enableEdgeToEdge()
@@ -81,53 +68,11 @@ class MainActivity : AppCompatActivity() {
                 .collectAsStateWithLifecycle(initialValue = null)
             val deepLinkedReminderId by requestedReminderId.collectAsStateWithLifecycle()
             val deepLinkedUpdate by requestedUpdate.collectAsStateWithLifecycle()
-            val notificationsAllowed by notificationPermissionAllowed.collectAsStateWithLifecycle()
-            val exactAlarmsAllowed by exactAlarmAllowed.collectAsStateWithLifecycle()
-            val oemStartupConfirmed by oemStartupProtectionConfirmed.collectAsStateWithLifecycle()
-            val oemStartupManager = remember { OemStartupManager(applicationContext) }
-            var notificationPermissionRequested by remember {
-                mutableStateOf(
-                    getSharedPreferences(SETUP_PREFERENCES, MODE_PRIVATE)
-                        .getBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, false),
-                )
-            }
-            val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission(),
-            ) { granted ->
-                notificationPermissionAllowed.value = granted
-                if (granted) {
-                    application.applicationScope.launch {
-                        application.container.settingsRepository.setNotificationsEnabled(true)
-                        application.container.reminderCoordinator.restoreSchedules(
-                            publishExistingNotifications = false,
-                        )
-                    }
-                }
-            }
             var showLaunchAnimation by remember { mutableStateOf(true) }
 
             LaunchedEffect(Unit) {
                 delay(800)
                 showLaunchAnimation = false
-            }
-
-            // A single native permission prompt is the only mandatory first-run
-            // step on standard Android. Avoid an extra explanatory dialog in
-            // front of the system prompt, and never trap a user who declines it.
-            LaunchedEffect(showLaunchAnimation, notificationsAllowed, notificationPermissionRequested) {
-                if (
-                    !showLaunchAnimation &&
-                    !notificationsAllowed &&
-                    !notificationPermissionRequested &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                ) {
-                    getSharedPreferences(SETUP_PREFERENCES, MODE_PRIVATE)
-                        .edit()
-                        .putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
-                        .apply()
-                    notificationPermissionRequested = true
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
             }
 
             LaunchedEffect(settings?.language) {
@@ -167,47 +112,14 @@ class MainActivity : AppCompatActivity() {
                         LaunchScreen()
                     }
                 }
-                if (!showLaunchAnimation) {
-                    when {
-                        // Notification permission can be enabled later from the
-                        // existing Settings switch; a denial must not block use.
-                        !notificationsAllowed -> Unit
-                        !exactAlarmsAllowed -> SystemRequirementDialog(
-                            title = stringResource(R.string.exact_alarm_permission_title),
-                            message = stringResource(R.string.exact_alarm_permission_message),
-                            action = stringResource(R.string.system_requirement_action),
-                            onOpenSystemSettings = { openSystemSettings(exactAlarmSettingsIntent()) },
-                        )
-                        oemStartupManager.needsManualStartupSetup() && !oemStartupConfirmed ->
-                            ManualSystemRequirementDialog(
-                                title = stringResource(R.string.oem_startup_title),
-                                message = stringResource(oemStartupManager.setupMessageResource),
-                                action = stringResource(R.string.system_requirement_action),
-                                completeAction = stringResource(R.string.system_requirement_completed),
-                                onOpenSystemSettings = {
-                                    openSystemSettings(oemStartupManager.settingsIntent())
-                                },
-                                onCompleted = {
-                                    getSharedPreferences(SETUP_PREFERENCES, MODE_PRIVATE)
-                                        .edit()
-                                        .putBoolean(KEY_OEM_STARTUP_PROTECTION, true)
-                                        .apply()
-                                    oemStartupProtectionConfirmed.value = true
-                                },
-                            )
-                    }
-                }
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        refreshReminderCapabilities()
-        // A special-access page (exact alarms, battery optimization, full-screen
-        // reminders, or OEM startup) may have changed while this activity was
-        // paused. Rebuild alarms immediately instead of waiting for another app
-        // launch or the next reminder edit.
+        // A system reminder setting may have changed while this activity was
+        // paused. Rebuild alarms immediately instead of waiting for the next edit.
         (application as LumeNoteApplication).applicationScope.launch {
             (application as LumeNoteApplication).container.reminderCoordinator.restoreSchedules(
                 publishExistingNotifications = false,
@@ -251,42 +163,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun refreshReminderCapabilities() {
-        notificationPermissionAllowed.value =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-        exactAlarmAllowed.value = (application as LumeNoteApplication)
-            .container.alarmScheduler.canScheduleExactAlarms()
-    }
-
-    /** Some OEM builds omit optional Settings activities. Never let that crash the app. */
-    private fun openSystemSettings(intent: Intent) {
-        val target = intent.takeIf { it.resolveActivity(packageManager) != null }
-            ?: appDetailsSettingsIntent()
-        runCatching { startActivity(target) }
-            .onFailure {
-                // There is no useful fallback when the device has no Settings app;
-                // keeping the prompt visible is safer than terminating the process.
-            }
-    }
-
-    private fun exactAlarmSettingsIntent(): Intent =
-        (application as LumeNoteApplication).container.alarmScheduler.exactAlarmSettingsIntent()
-            ?: appDetailsSettingsIntent()
-
-    private fun appDetailsSettingsIntent(): Intent = Intent(
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.parse("package:$packageName"),
-    )
-
     companion object {
         const val ACTION_OPEN_REMINDER = "com.lumenote.app.action.OPEN_REMINDER"
         const val ACTION_OPEN_UPDATE = "com.lumenote.app.action.OPEN_UPDATE"
         const val EXTRA_REMINDER_ID = "reminder_id"
-        private const val SETUP_PREFERENCES = "lumenote_reminder_setup"
-        private const val KEY_OEM_STARTUP_PROTECTION = "oem_startup_protection_confirmed"
-        private const val KEY_NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
     }
 }
 
@@ -322,55 +202,4 @@ private fun LaunchScreen() {
             )
         }
     }
-}
-
-@androidx.compose.runtime.Composable
-private fun SystemRequirementDialog(
-    title: String,
-    message: String,
-    action: String,
-    onOpenSystemSettings: () -> Unit,
-) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = {},
-        containerColor = Color.White,
-        titleContentColor = Color(0xFF1D1B20),
-        textContentColor = Color(0xFF5F5A66),
-        title = { androidx.compose.material3.Text(title) },
-        text = { androidx.compose.material3.Text(message) },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onOpenSystemSettings) {
-                androidx.compose.material3.Text(action)
-            }
-        },
-    )
-}
-
-@androidx.compose.runtime.Composable
-private fun ManualSystemRequirementDialog(
-    title: String,
-    message: String,
-    action: String,
-    completeAction: String,
-    onOpenSystemSettings: () -> Unit,
-    onCompleted: () -> Unit,
-) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = {},
-        containerColor = Color.White,
-        titleContentColor = Color(0xFF1D1B20),
-        textContentColor = Color(0xFF5F5A66),
-        title = { androidx.compose.material3.Text(title) },
-        text = { androidx.compose.material3.Text(message) },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onOpenSystemSettings) {
-                androidx.compose.material3.Text(action)
-            }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onCompleted) {
-                androidx.compose.material3.Text(completeAction)
-            }
-        },
-    )
 }

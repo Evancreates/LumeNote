@@ -28,6 +28,10 @@ class OemStartupManagerTest {
     @Test
     fun leavesStandardAndroidWithoutExtraSetup() {
         assertEquals(OemFamily.OTHER, OemFamily.detect("Google", "google"))
-        assertEquals(OemFamily.OTHER, OemFamily.detect("samsung", "samsung"))
+    }
+
+    @Test
+    fun detectsSamsungWithoutAddingAnUnnecessaryManualStep() {
+        assertEquals(OemFamily.SAMSUNG, OemFamily.detect("samsung", "samsung"))
     }
 }

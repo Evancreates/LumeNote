@@ -18,6 +18,7 @@ enum class OemFamily {
     VIVO,
     OPLUS,
     MEIZU,
+    SAMSUNG,
     OTHER;
 
     companion object {
@@ -35,6 +36,7 @@ enum class OemFamily {
                     listOf("oppo", "oplus", "realme", "oneplus").any(it::contains)
                 } -> OPLUS
                 values.any { "meizu" in it } -> MEIZU
+                values.any { "samsung" in it } -> SAMSUNG
                 else -> OTHER
             }
         }
@@ -46,7 +48,14 @@ class OemStartupManager(context: Context) {
     private val appContext = context.applicationContext
     val family: OemFamily = OemFamily.detect(Build.MANUFACTURER, Build.BRAND)
 
-    fun needsManualStartupSetup(): Boolean = family != OemFamily.OTHER
+    fun needsManualStartupSetup(): Boolean = family in setOf(
+        OemFamily.HUAWEI,
+        OemFamily.HONOR,
+        OemFamily.XIAOMI,
+        OemFamily.VIVO,
+        OemFamily.OPLUS,
+        OemFamily.MEIZU,
+    )
 
     @get:StringRes
     val setupMessageResource: Int
@@ -57,6 +66,7 @@ class OemStartupManager(context: Context) {
             OemFamily.VIVO -> R.string.oem_startup_message_vivo
             OemFamily.OPLUS -> R.string.oem_startup_message_oplus
             OemFamily.MEIZU -> R.string.oem_startup_message_meizu
+            OemFamily.SAMSUNG -> R.string.oem_startup_message_samsung
             OemFamily.OTHER -> R.string.oem_startup_message
         }
 
@@ -135,6 +145,7 @@ class OemStartupManager(context: Context) {
         OemFamily.MEIZU -> listOf(
             component("com.meizu.safe", "com.meizu.safe.permission.SmartBGActivity"),
         )
+        OemFamily.SAMSUNG -> emptyList()
         OemFamily.OTHER -> emptyList()
     }
 

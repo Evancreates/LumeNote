@@ -45,7 +45,7 @@ class AndroidReminderNotificationPublisher(
         ReminderSound.entries.forEach { sound ->
             listOf(false, true).forEach { vibrationEnabled ->
                 val channel = NotificationChannel(
-                    channelId(sound, vibrationEnabled),
+                    reminderChannelId(sound, vibrationEnabled),
                     context.getString(R.string.notification_channel_name, soundLabel(sound)),
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
@@ -103,7 +103,7 @@ class AndroidReminderNotificationPublisher(
         runCatching {
             NotificationCompat.Builder(
                 context,
-                channelId(effectiveSound, settings.vibrationEnabled),
+                reminderChannelId(effectiveSound, settings.vibrationEnabled),
             )
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.lumenote_notification_green))
@@ -148,7 +148,7 @@ class AndroidReminderNotificationPublisher(
             Log.i(
                 LOG_TAG,
                 "Notification posted for ${reminder.id} on " +
-                    "${channelId(effectiveSound, settings.vibrationEnabled)} " +
+                    "${reminderChannelId(effectiveSound, settings.vibrationEnabled)} " +
                     "(fullScreen=$showFullScreen)",
             )
         }.onFailure { error ->
@@ -216,11 +216,6 @@ class AndroidReminderNotificationPublisher(
         ReminderSound.SILENT -> null
     }
 
-    // Sound and vibration are immutable after Android creates a notification
-    // channel, so each user-selectable combination receives a stable channel.
-    private fun channelId(sound: ReminderSound, vibrationEnabled: Boolean): String =
-        "lumenote_reminders_v7_${sound.wireValue}_${if (vibrationEnabled) "vibrate" else "quiet"}"
-
     private fun canUseFullScreenIntent(): Boolean =
         android.os.Build.VERSION.SDK_INT < 34 ||
             context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
@@ -250,3 +245,10 @@ class AndroidReminderNotificationPublisher(
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 }
+
+// Sound and vibration are immutable after Android creates a notification
+// channel, so each user-selectable combination receives a stable channel. Keep
+// this visible to the permission checker so it can open the exact channel that
+// will deliver the user's configured reminder.
+internal fun reminderChannelId(sound: ReminderSound, vibrationEnabled: Boolean): String =
+    "lumenote_reminders_v7_${sound.wireValue}_${if (vibrationEnabled) "vibrate" else "quiet"}"
