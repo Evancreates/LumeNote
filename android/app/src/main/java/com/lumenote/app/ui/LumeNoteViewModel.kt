@@ -1,5 +1,6 @@
 package com.lumenote.app.ui
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -13,10 +14,13 @@ import com.lumenote.app.data.preferences.ReminderSound
 import com.lumenote.app.data.preferences.ThemeMode
 import com.lumenote.app.update.AppUpdateInfo
 import com.lumenote.app.update.AppUpdateState
+import com.lumenote.app.update.isAutomaticUpdateCheckDue
+import com.lumenote.app.update.shouldShowUpdatePrompt
 import java.time.Duration
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,17 +42,25 @@ class LumeNoteViewModel(
 
     val events = eventsChannel.receiveAsFlow()
     val updateState = container.appUpdateManager.state
-    private val dismissedUpdateVersion = MutableStateFlow(
-        container.updatePromptPreferences.dismissedVersionCode(),
+    private val dismissedUpdatePrompt = MutableStateFlow(
+        container.updatePromptPreferences.dismissal(),
     )
-    val updatePrompt = combine(updateState, dismissedUpdateVersion) { state, dismissedVersion ->
+    val updatePrompt = combine(updateState, dismissedUpdatePrompt) { state, dismissal ->
         (state as? AppUpdateState.Available)?.update
-            ?.takeIf { update -> update.versionCode != dismissedVersion }
+            ?.takeIf { update ->
+                shouldShowUpdatePrompt(
+                    updateVersionCode = update.versionCode,
+                    dismissal = dismissal,
+                    nowEpochMillis = System.currentTimeMillis(),
+                )
+            }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = null,
     )
+    private var updateCheckJob: Job? = null
+    private var lastAutomaticUpdateCheckElapsedRealtime: Long? = null
 
     private val now = flow {
         while (true) {
@@ -323,8 +335,21 @@ class LumeNoteViewModel(
         }
     }
 
-    fun checkForUpdate() = launchAction {
-        container.appUpdateManager.checkForUpdate()
+    fun checkForUpdate() {
+        startUpdateCheck()
+    }
+
+    fun checkForUpdateIfStale(nowElapsedRealtime: Long = SystemClock.elapsedRealtime()) {
+        if (
+            !isAutomaticUpdateCheckDue(
+                lastCheckElapsedRealtime = lastAutomaticUpdateCheckElapsedRealtime,
+                nowElapsedRealtime = nowElapsedRealtime,
+            )
+        ) {
+            return
+        }
+        lastAutomaticUpdateCheckElapsedRealtime = nowElapsedRealtime
+        startUpdateCheck()
     }
 
     fun downloadUpdate() = launchAction {
@@ -337,7 +362,7 @@ class LumeNoteViewModel(
 
     fun dismissUpdatePrompt(update: AppUpdateInfo) {
         container.updatePromptPreferences.dismiss(update.versionCode)
-        dismissedUpdateVersion.value = update.versionCode
+        dismissedUpdatePrompt.value = container.updatePromptPreferences.dismissal()
     }
 
     fun refreshSystemCapabilities() {
@@ -357,6 +382,13 @@ class LumeNoteViewModel(
 
     private fun launchAction(action: suspend () -> Unit) {
         viewModelScope.launch { action() }
+    }
+
+    private fun startUpdateCheck() {
+        if (updateCheckJob?.isActive == true) return
+        updateCheckJob = viewModelScope.launch {
+            container.appUpdateManager.checkForUpdate()
+        }
     }
 
     companion object {
