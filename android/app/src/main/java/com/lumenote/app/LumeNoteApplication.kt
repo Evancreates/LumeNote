@@ -19,10 +19,10 @@ class LumeNoteApplication : Application() {
         container.notificationPublisher.createChannels()
         container.updateNotificationPublisher.createChannel()
         if (!BuildConfig.DEBUG) {
-            // A closed/background app is reserved exclusively for time-critical
-            // reminder delivery. Remove the legacy persisted network job; update
-            // checks remain available explicitly from Settings.
-            container.updateCheckScheduler.cancel()
+            // Keep one lightweight persisted HTTPS check so a newer release can
+            // still be discovered after the app is swiped away or the phone
+            // reboots. This job never participates in reminder delivery.
+            container.updateCheckScheduler.schedule()
             applicationScope.launch {
                 // Anonymous install health only: a random app-instance UUID,
                 // version, and at-most-daily last-seen heartbeat. Reporting is

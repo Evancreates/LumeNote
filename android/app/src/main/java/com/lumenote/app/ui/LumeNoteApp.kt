@@ -191,6 +191,7 @@ fun LumeNoteApp(
                 notificationPermissionGranted = hasNotificationPermission(context)
                 fullScreenRemindersAvailable = canUseFullScreenReminders(context)
                 viewModel.refreshSystemCapabilities()
+                viewModel.checkForUpdateIfStale()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -242,11 +243,10 @@ fun LumeNoteApp(
         }
     }
 
-    // A normal app launch checks once in the background. A newer version is
-    // surfaced by the one-time prompt below; a dismissed version remains a red
-    // dot in Settings until the user updates.
+    // Check on initial composition as a fallback for lifecycle edge cases. The
+    // resumed-app observer above repeats this check with a short network throttle.
     LaunchedEffect(Unit) {
-        viewModel.checkForUpdate()
+        viewModel.checkForUpdateIfStale()
     }
 
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0

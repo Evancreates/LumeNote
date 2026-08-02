@@ -1,6 +1,6 @@
 # LumeNote Android / 荧光笔记
 
-LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版为 **1.0.26 / versionCode 28**，包名为 `com.lumenote.app`，支持 Android 8.0（API 26）及以上系统。
+LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版为 **1.0.27 / versionCode 29**，包名为 `com.lumenote.app`，支持 Android 8.0（API 26）及以上系统。
 
 ## 当前成果
 
@@ -10,7 +10,7 @@ LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版�
 - Room 本地数据、DataStore 设置持久化；升级不使用破坏性数据库回退。
 - 精确闹钟、通知动作、连续催办、开机/升级/时间与时区变化后的计划恢复。
 - 简体中文、繁体中文和英文；系统/浅色/深色主题；多种应用内与系统提醒声音。
-- 应用内 HTTPS 更新检查、版本化 APK 下载和覆盖安装。
+- 应用内 HTTPS 更新检查、前后台新版本通知、版本化 APK 下载和覆盖安装。
 - 后台匿名安装心跳：随机应用实例 UUID、版本和最近活跃时间，每 24 小时最多一次；不读取用户内容或硬件标识。
 - 正式产品页：<https://lumenote.haiyne.cn/>。
 
@@ -27,9 +27,9 @@ LumeNote 是一款本地优先的智能提醒工具。当前 Android 正式版�
 
 2026-08-02 在 Windows 上执行 `clean testDebugUnitTest lintDebug assembleRelease`：
 
-- 37 项单元测试通过，0 失败、0 错误；Android Lint 0 错误；Worker 4 项测试通过。
-- 正式包为 `com.lumenote.app / 1.0.26 / versionCode 28`，APK Signature Scheme v2 验证通过。
-- APK SHA-256：`E66C50766268D2D249D1C3871900F53EB032F2DEB3B625403EAEECFE3C51C463`。
+- 40 项单元测试通过，0 失败、0 错误；Android Lint 0 错误；Worker 4 项测试通过。
+- 正式包为 `com.lumenote.app / 1.0.27 / versionCode 29`，APK Signature Scheme v2 验证通过。
+- APK SHA-256：`9F94652474456EC086246DDA4F1136C0954C981EDB46CF92C87C8A9AA826ECC0`。
 - 签名证书 SHA-256：`E455E42BDA601B6CC9275F422BAE55B87D0B94214B6D0BF9E5999F0DC76EA50D`（RSA 4096-bit）。
 
 ## 构建
@@ -44,11 +44,11 @@ $env:JAVA_HOME='C:\path\to\jdk-17'
 正式构建必须通过仓库外的签名属性文件：
 
 ```powershell
-$env:LUMENOTE_SIGNING_PROPERTIES='C:\secure\lumenote-production-signing.properties'
+$env:LUMENOTE_SIGNING_PROPERTIES='C:\Users\47547\Documents\LumeNote Signing\lumenote-production-signing.properties'
 .\gradlew.bat testDebugUnitTest assembleRelease "-PLUMENOTE_SIGNING_PROPERTIES=$env:LUMENOTE_SIGNING_PROPERTIES"
 ```
 
-不要把 `.properties`、`.keystore`、密码、Cloudflare Token 或 GitHub Token 放进仓库。1.0.26 发布后不得重构建覆盖；下一次构建必须先提升 `versionCode` 和 `versionName`。
+不要把 `.properties`、`.keystore`、密码、Cloudflare Token 或 GitHub Token 放进仓库。1.0.27 发布后不得重构建覆盖；下一次构建必须先提升 `versionCode` 和 `versionName`。
 
 ## 代码结构
 

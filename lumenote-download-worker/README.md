@@ -1,6 +1,6 @@
 # LumeNote Range 下载 Worker
 
-Cloudflare Worker `lumenote-download` 从 Pages 源站读取版本化 APK，并为单段 HTTP Range 请求返回规范的 `206 Partial Content`。当前公开版本为 **1.0.26**。
+Cloudflare Worker `lumenote-download` 从 Pages 源站读取版本化 APK，并为单段 HTTP Range 请求返回规范的 `206 Partial Content`。当前公开版本为 **1.0.27**。
 
 Worker 同时把有效下载开始写入 D1，并接收 Android Release 包每 24 小时最多一次的匿名安装心跳。数据只包含随机安装 UUID、版本和时间戳；不保存 IP、硬件标识、账号或笔记内容。统计失败不会中断 APK 下载。
 

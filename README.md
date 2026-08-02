@@ -7,6 +7,6 @@ LumeNote is a local-first smart reminder application.
 - Resumable APK download worker: `lumenote-download-worker/`
 - Private aggregate analytics dashboard: `lumenote-analytics-dashboard/`
 - Public website: <https://lumenote.haiyne.cn/>
-- Current release: **1.0.26 / versionCode 28**
+- Current release: **1.0.27 / versionCode 29**
 
 The repository never stores Android signing keys, passwords, Cloudflare API tokens, or GitHub tokens.
