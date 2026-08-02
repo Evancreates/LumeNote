@@ -56,11 +56,9 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.SettingsSuggest
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Vibration
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -102,7 +100,6 @@ import com.lumenote.app.data.preferences.AppLanguage
 import com.lumenote.app.data.preferences.AppSettings
 import com.lumenote.app.data.preferences.ReminderSound
 import com.lumenote.app.data.preferences.ThemeMode
-import com.lumenote.app.reminder.OemStartupManager
 import com.lumenote.app.ui.components.IconCircle
 import com.lumenote.app.ui.components.LumeBackground
 import com.lumenote.app.ui.components.LumeGlassDialog
@@ -394,11 +391,6 @@ private fun SettingsMain(
     onReset: () -> Unit,
     onDeleteData: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val oemStartupManager = remember(context.applicationContext) {
-        OemStartupManager(context.applicationContext)
-    }
-    var showOemProtectionDialog by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -438,18 +430,6 @@ private fun SettingsMain(
                     icon = Icons.Outlined.NotificationsActive,
                     iconColor = LumeWarning,
                     onClick = onOpenFullScreenReminderSettings,
-                ) {
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = null)
-                }
-            }
-            if (oemStartupManager.needsManualStartupSetup()) {
-                ThinDivider()
-                SettingsRow(
-                    title = stringResource(R.string.background_protection_title),
-                    subtitle = stringResource(R.string.background_protection_description),
-                    icon = Icons.Outlined.SettingsSuggest,
-                    iconColor = LumeSuccess,
-                    onClick = { showOemProtectionDialog = true },
                 ) {
                     Icon(Icons.Outlined.ChevronRight, contentDescription = null)
                 }
@@ -527,28 +507,6 @@ private fun SettingsMain(
             }
         }
         Spacer(Modifier.height(10.dp))
-    }
-    if (showOemProtectionDialog) {
-        AlertDialog(
-            onDismissRequest = { showOemProtectionDialog = false },
-            title = { Text(stringResource(R.string.oem_startup_title)) },
-            text = { Text(stringResource(oemStartupManager.setupMessageResource)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showOemProtectionDialog = false
-                        runCatching { context.startActivity(oemStartupManager.settingsIntent()) }
-                    },
-                ) {
-                    Text(stringResource(R.string.system_requirement_action))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showOemProtectionDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
     }
 }
 

@@ -5,7 +5,6 @@ import android.app.Activity
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -46,7 +45,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +54,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +75,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.Lifecycle
@@ -92,8 +93,15 @@ import androidx.navigation.navArgument
 import androidx.navigation.NavType
 import com.lumenote.app.R
 import com.lumenote.app.core.model.Reminder
+import com.lumenote.app.data.preferences.ReminderSound
+import com.lumenote.app.reminder.OemStartupManager
+import com.lumenote.app.reminder.ReminderPermissionPreferences
+import com.lumenote.app.reminder.ReminderPermissionStep
+import com.lumenote.app.reminder.reminderChannelId
+import com.lumenote.app.reminder.reminderPermissionSteps
 import com.lumenote.app.update.AppUpdateInfo
 import com.lumenote.app.ui.components.IconCircle
+import com.lumenote.app.ui.components.LumeGlassDialog
 import com.lumenote.app.ui.components.ProvideLumeGlass
 import com.lumenote.app.ui.components.lumeGlassPanel
 import com.lumenote.app.ui.screens.MyScreen
@@ -105,6 +113,7 @@ import com.lumenote.app.ui.screens.SettingsScreen
 import com.lumenote.app.ui.screens.TodayScreen
 import com.lumenote.app.ui.util.formatScheduleDay
 import com.lumenote.app.ui.util.formatTime
+import com.lumenote.app.ui.theme.LumeBlue
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.delay
@@ -120,6 +129,11 @@ private object Routes {
     const val DETAIL = "reminder/{reminderId}/{archived}"
 
     fun detail(reminderId: String, archived: Boolean = false) = "reminder/$reminderId/$archived"
+}
+
+private enum class PermissionGuideMode {
+    INITIAL_INSTALL,
+    REMINDER_REPAIR,
 }
 
 private data class TopLevelDestination(
@@ -163,24 +177,60 @@ fun LumeNoteApp(
     val context = LocalContext.current
     val activity = context as? Activity
     val lifecycleOwner = LocalLifecycleOwner.current
+    val oemStartupManager = remember(context.applicationContext) {
+        OemStartupManager(context.applicationContext)
+    }
+    val permissionPreferences = remember(context.applicationContext) {
+        ReminderPermissionPreferences(context.applicationContext)
+    }
     var notificationPermissionGranted by remember {
         mutableStateOf(hasNotificationPermission(context))
     }
     var fullScreenRemindersAvailable by remember {
         mutableStateOf(canUseFullScreenReminders(context))
     }
-    var requestedNotificationThisSession by rememberSaveable { mutableStateOf(false) }
+    var configuredNotificationChannelAvailable by remember {
+        mutableStateOf(isConfiguredReminderChannelAvailable(context, state.settings.sound, state.settings.vibrationEnabled))
+    }
+    var notificationPermissionWasRequested by remember {
+        mutableStateOf(permissionPreferences.notificationPermissionRequested)
+    }
+    var backgroundProtectionConfirmed by remember {
+        mutableStateOf(permissionPreferences.backgroundProtectionConfirmed)
+    }
+    var permissionGuideModeName by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPermissionStepNames by rememberSaveable {
+        mutableStateOf(emptyList<String>())
+    }
+    var permissionGuideTotalSteps by rememberSaveable { mutableStateOf(0) }
+    var initialPermissionGuideEvaluated by rememberSaveable { mutableStateOf(false) }
+    var reminderPermissionRepairRequested by rememberSaveable { mutableStateOf(false) }
     var openUpdatePage by rememberSaveable { mutableStateOf(false) }
+    val permissionGuideMode = permissionGuideModeName?.let { storedName ->
+        PermissionGuideMode.entries.firstOrNull { it.name == storedName }
+    }
+    val currentPermissionStep = pendingPermissionStepNames.firstOrNull()?.let { storedName ->
+        ReminderPermissionStep.entries.firstOrNull { it.name == storedName }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        notificationPermissionGranted = granted
+        notificationPermissionGranted = hasNotificationPermission(context)
         viewModel.setNotificationsEnabled(granted)
     }
-    val exactAlarmLauncher = rememberLauncherForActivityResult(
+    val systemSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
+        notificationPermissionGranted = hasNotificationPermission(context)
+        if (notificationPermissionGranted) {
+            viewModel.setNotificationsEnabled(true)
+        }
+        configuredNotificationChannelAvailable = isConfiguredReminderChannelAvailable(
+            context,
+            state.settings.sound,
+            state.settings.vibrationEnabled,
+        )
         viewModel.refreshSystemCapabilities()
         fullScreenRemindersAvailable = canUseFullScreenReminders(context)
     }
@@ -189,6 +239,11 @@ fun LumeNoteApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationPermissionGranted = hasNotificationPermission(context)
+                configuredNotificationChannelAvailable = isConfiguredReminderChannelAvailable(
+                    context,
+                    state.settings.sound,
+                    state.settings.vibrationEnabled,
+                )
                 fullScreenRemindersAvailable = canUseFullScreenReminders(context)
                 viewModel.refreshSystemCapabilities()
                 viewModel.checkForUpdateIfStale()
@@ -216,6 +271,7 @@ fun LumeNoteApp(
                     if (event.createdNew) {
                         hiddenUntilInsertedReminderId = event.reminder.id
                         insertionReminder = event.reminder
+                        reminderPermissionRepairRequested = true
                     } else {
                         snackbarHostState.showSnackbar(savedMessage)
                     }
@@ -247,6 +303,147 @@ fun LumeNoteApp(
     // resumed-app observer above repeats this check with a short network throttle.
     LaunchedEffect(Unit) {
         viewModel.checkForUpdateIfStale()
+    }
+
+    val currentlyNeededPermissionSteps = reminderPermissionSteps(
+        notificationsAvailable = state.settings.notificationsEnabled && notificationPermissionGranted,
+        notificationChannelAvailable = configuredNotificationChannelAvailable,
+        exactAlarmsAvailable = state.exactAlarmsAvailable,
+        fullScreenAvailable = fullScreenRemindersAvailable,
+        manualBackgroundSetupRequired = oemStartupManager.needsManualStartupSetup(),
+        backgroundSetupConfirmed = backgroundProtectionConfirmed,
+    )
+
+    LaunchedEffect(state.isLoading, initialPermissionGuideEvaluated) {
+        if (!state.isLoading && !initialPermissionGuideEvaluated) {
+            initialPermissionGuideEvaluated = true
+            if (
+                isFreshInstallation(context) &&
+                !permissionPreferences.initialPermissionGuideCompleted
+            ) {
+                if (currentlyNeededPermissionSteps.isEmpty()) {
+                    permissionPreferences.initialPermissionGuideCompleted = true
+                } else {
+                    permissionGuideModeName = PermissionGuideMode.INITIAL_INSTALL.name
+                    pendingPermissionStepNames = currentlyNeededPermissionSteps.map { it.name }
+                    permissionGuideTotalSteps = currentlyNeededPermissionSteps.size
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(
+        reminderPermissionRepairRequested,
+        currentlyNeededPermissionSteps,
+        permissionGuideModeName,
+    ) {
+        if (reminderPermissionRepairRequested && permissionGuideModeName == null) {
+            reminderPermissionRepairRequested = false
+            if (currentlyNeededPermissionSteps.isNotEmpty()) {
+                permissionGuideModeName = PermissionGuideMode.REMINDER_REPAIR.name
+                pendingPermissionStepNames = currentlyNeededPermissionSteps.map { it.name }
+                permissionGuideTotalSteps = currentlyNeededPermissionSteps.size
+            }
+        }
+    }
+
+    val finishPermissionGuide = {
+        if (permissionGuideMode == PermissionGuideMode.INITIAL_INSTALL) {
+            permissionPreferences.initialPermissionGuideCompleted = true
+        }
+        permissionGuideModeName = null
+        pendingPermissionStepNames = emptyList()
+        permissionGuideTotalSteps = 0
+    }
+    val advancePermissionGuide: (Boolean) -> Unit = { completedCurrentStep ->
+        if (
+            completedCurrentStep &&
+            currentPermissionStep == ReminderPermissionStep.BACKGROUND_STARTUP
+        ) {
+            permissionPreferences.backgroundProtectionConfirmed = true
+            backgroundProtectionConfirmed = true
+        }
+        val remainingSteps = pendingPermissionStepNames.drop(1)
+        if (remainingSteps.isEmpty()) {
+            finishPermissionGuide()
+        } else {
+            pendingPermissionStepNames = remainingSteps
+        }
+    }
+
+    val requestNotificationAccess = {
+        when {
+            hasNotificationPermission(context) -> {
+                notificationPermissionGranted = true
+                viewModel.setNotificationsEnabled(true)
+            }
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> {
+                launchSystemSettings(
+                    context = context,
+                    launcher = systemSettingsLauncher,
+                    preferredIntent = notificationSettingsIntent(context),
+                )
+            }
+            !hasPostNotificationsPermission(context) &&
+                (
+                    !notificationPermissionWasRequested ||
+                        activity?.let {
+                            ActivityCompat.shouldShowRequestPermissionRationale(
+                                it,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            )
+                        } == true
+                    ) -> {
+                permissionPreferences.notificationPermissionRequested = true
+                notificationPermissionWasRequested = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> {
+                launchSystemSettings(
+                    context = context,
+                    launcher = systemSettingsLauncher,
+                    preferredIntent = notificationSettingsIntent(context),
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(state.settings.sound, state.settings.vibrationEnabled) {
+        configuredNotificationChannelAvailable = isConfiguredReminderChannelAvailable(
+            context,
+            state.settings.sound,
+            state.settings.vibrationEnabled,
+        )
+    }
+
+    // On a fresh Android 13+ install the system notification dialog is already
+    // the shortest and clearest explanation. Launch it directly and avoid an
+    // extra app dialog/tap. If the user declines, later reminder creation uses
+    // the precise app-notification settings page instead of repeating blindly.
+    LaunchedEffect(
+        permissionGuideMode,
+        currentPermissionStep,
+        notificationPermissionWasRequested,
+        notificationPermissionGranted,
+    ) {
+        val canRequestDirectly =
+            permissionGuideMode == PermissionGuideMode.INITIAL_INSTALL &&
+                currentPermissionStep == ReminderPermissionStep.NOTIFICATIONS &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !hasPostNotificationsPermission(context) &&
+                !notificationPermissionWasRequested &&
+                activity?.let {
+                    !ActivityCompat.shouldShowRequestPermissionRationale(
+                        it,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    )
+                } == true
+        if (canRequestDirectly) {
+            permissionPreferences.notificationPermissionRequested = true
+            notificationPermissionWasRequested = true
+            advancePermissionGuide(true)
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -419,31 +616,23 @@ fun LumeNoteApp(
                         fullScreenRemindersAvailable = fullScreenRemindersAvailable,
                         notificationPermissionGranted = notificationPermissionGranted,
                         onBack = { navController.popBackStack() },
-                        onRequestNotifications = {
-                            when {
-                                Build.VERSION.SDK_INT < 33 -> viewModel.setNotificationsEnabled(true)
-                                notificationPermissionGranted -> viewModel.setNotificationsEnabled(true)
-                                requestedNotificationThisSession && activity != null &&
-                                    !ActivityCompat.shouldShowRequestPermissionRationale(
-                                        activity,
-                                        Manifest.permission.POST_NOTIFICATIONS,
-                                    ) -> openNotificationSettings(context)
-                                else -> {
-                                    requestedNotificationThisSession = true
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            }
-                        },
+                        onRequestNotifications = requestNotificationAccess,
                         onSetNotificationsEnabled = viewModel::setNotificationsEnabled,
                         onOpenExactAlarmSettings = {
-                            viewModel.exactAlarmSettingsIntent()?.let(exactAlarmLauncher::launch)
+                            launchSystemSettings(
+                                context = context,
+                                launcher = systemSettingsLauncher,
+                                preferredIntent = viewModel.exactAlarmSettingsIntent(),
+                            )
                         },
                         onOpenFullScreenReminderSettings = {
                             if (Build.VERSION.SDK_INT >= 34) {
-                                exactAlarmLauncher.launch(
-                                    Intent(
+                                launchSystemSettings(
+                                    context = context,
+                                    launcher = systemSettingsLauncher,
+                                    preferredIntent = Intent(
                                         Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                                        Uri.parse("package:${context.packageName}"),
+                                        "package:${context.packageName}".toUri(),
                                     ),
                                 )
                             }
@@ -534,18 +723,141 @@ fun LumeNoteApp(
             )
         }
     }
-    updatePrompt?.let { update ->
-        UpdateAvailableDialog(
-            update = update,
-            onOpenUpdate = {
-                viewModel.dismissUpdatePrompt(update)
-                openUpdatePage = true
-                navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
-            },
-            onDismiss = { viewModel.dismissUpdatePrompt(update) },
-        )
+    if (permissionGuideMode != null) {
+        currentPermissionStep?.let { step ->
+            ReminderPermissionDialog(
+                step = step,
+                oemMessageResource = oemStartupManager.setupMessageResource,
+                currentStepNumber = permissionGuideTotalSteps - pendingPermissionStepNames.size + 1,
+                totalSteps = permissionGuideTotalSteps,
+                onEnable = {
+                    advancePermissionGuide(true)
+                    when (step) {
+                        ReminderPermissionStep.NOTIFICATIONS -> requestNotificationAccess()
+                        ReminderPermissionStep.NOTIFICATION_CHANNEL -> launchSystemSettings(
+                            context = context,
+                            launcher = systemSettingsLauncher,
+                            preferredIntent = reminderChannelSettingsIntent(
+                                context = context,
+                                sound = state.settings.sound,
+                                vibrationEnabled = state.settings.vibrationEnabled,
+                            ),
+                        )
+                        ReminderPermissionStep.EXACT_ALARMS -> launchSystemSettings(
+                            context = context,
+                            launcher = systemSettingsLauncher,
+                            preferredIntent = viewModel.exactAlarmSettingsIntent(),
+                        )
+                        ReminderPermissionStep.FULL_SCREEN -> launchSystemSettings(
+                            context = context,
+                            launcher = systemSettingsLauncher,
+                            preferredIntent = if (Build.VERSION.SDK_INT >= 34) {
+                                Intent(
+                                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    "package:${context.packageName}".toUri(),
+                                )
+                            } else {
+                                null
+                            },
+                        )
+                        ReminderPermissionStep.BACKGROUND_STARTUP -> {
+                            launchSystemSettings(
+                                context = context,
+                                launcher = systemSettingsLauncher,
+                                preferredIntent = oemStartupManager.settingsIntent(),
+                            )
+                        }
+                    }
+                },
+                onLater = {
+                    if (permissionGuideMode == PermissionGuideMode.INITIAL_INSTALL) {
+                        advancePermissionGuide(false)
+                    } else {
+                        finishPermissionGuide()
+                    }
+                },
+            )
+        }
+    } else {
+        updatePrompt?.let { update ->
+            UpdateAvailableDialog(
+                update = update,
+                onOpenUpdate = {
+                    viewModel.dismissUpdatePrompt(update)
+                    openUpdatePage = true
+                    navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                },
+                onDismiss = { viewModel.dismissUpdatePrompt(update) },
+            )
+        }
     }
     }
+}
+
+@Composable
+private fun ReminderPermissionDialog(
+    step: ReminderPermissionStep,
+    oemMessageResource: Int,
+    currentStepNumber: Int,
+    totalSteps: Int,
+    onEnable: () -> Unit,
+    onLater: () -> Unit,
+) {
+    val title = stringResource(
+        when (step) {
+            ReminderPermissionStep.NOTIFICATIONS -> R.string.notification_permission_title
+            ReminderPermissionStep.NOTIFICATION_CHANNEL -> R.string.reminder_channel_permission_title
+            ReminderPermissionStep.EXACT_ALARMS -> R.string.exact_alarm_permission_title
+            ReminderPermissionStep.FULL_SCREEN -> R.string.full_screen_permission_title
+            ReminderPermissionStep.BACKGROUND_STARTUP -> R.string.oem_startup_title
+        },
+    )
+    val message = stringResource(
+        when (step) {
+            ReminderPermissionStep.NOTIFICATIONS -> R.string.notification_permission_message
+            ReminderPermissionStep.NOTIFICATION_CHANNEL -> R.string.reminder_channel_permission_message
+            ReminderPermissionStep.EXACT_ALARMS -> R.string.exact_alarm_permission_message
+            ReminderPermissionStep.FULL_SCREEN -> R.string.full_screen_permission_message
+            ReminderPermissionStep.BACKGROUND_STARTUP -> oemMessageResource
+        },
+    )
+
+    LumeGlassDialog(
+        onDismissRequest = onLater,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(
+                        R.string.permission_guide_progress,
+                        currentStepNumber,
+                        totalSteps,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = LumeBlue,
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Normal,
+                )
+            }
+        },
+        content = {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        actions = {
+            TextButton(onClick = onLater) {
+                Text(stringResource(R.string.permission_guide_later), color = LumeBlue)
+            }
+            TextButton(onClick = onEnable) {
+                Text(stringResource(R.string.system_requirement_action), color = LumeBlue)
+            }
+        },
+    )
 }
 
 @Composable
@@ -554,9 +866,8 @@ private fun UpdateAvailableDialog(
     onOpenUpdate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    LumeGlassDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -569,7 +880,7 @@ private fun UpdateAvailableDialog(
                 }
             }
         },
-        text = {
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.update_prompt_message, update.versionName))
                 update.releaseNotes?.let { notes ->
@@ -577,9 +888,9 @@ private fun UpdateAvailableDialog(
                 }
             }
         },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onOpenUpdate) {
-                Text(stringResource(R.string.update_prompt_action))
+        actions = {
+            TextButton(onClick = onOpenUpdate) {
+                Text(stringResource(R.string.update_prompt_action), color = LumeBlue)
             }
         },
     )
@@ -655,20 +966,81 @@ private fun ReminderInsertionOverlay(
     }
 }
 
-private fun hasNotificationPermission(context: android.content.Context): Boolean =
-    Build.VERSION.SDK_INT < 33 ||
+private fun isFreshInstallation(context: android.content.Context): Boolean = runCatching {
+    val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.PackageInfoFlags.of(0L),
+        )
+    } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo(context.packageName, 0)
+    }
+    packageInfo.lastUpdateTime == packageInfo.firstInstallTime
+}.getOrDefault(false)
+
+private fun hasPostNotificationsPermission(context: android.content.Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
+
+private fun hasNotificationPermission(context: android.content.Context): Boolean =
+    hasPostNotificationsPermission(context) &&
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
 
 private fun canUseFullScreenReminders(context: android.content.Context): Boolean =
     Build.VERSION.SDK_INT < 34 ||
         context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
-private fun openNotificationSettings(context: android.content.Context) {
-    context.startActivity(
-        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            data = Uri.parse("package:${context.packageName}")
-        },
+private fun notificationSettingsIntent(context: android.content.Context): Intent =
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        data = "package:${context.packageName}".toUri()
+    }
+
+private fun reminderChannelSettingsIntent(
+    context: android.content.Context,
+    sound: ReminderSound,
+    vibrationEnabled: Boolean,
+): Intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    putExtra(Settings.EXTRA_CHANNEL_ID, reminderChannelId(sound, vibrationEnabled))
+}
+
+private fun isConfiguredReminderChannelAvailable(
+    context: android.content.Context,
+    sound: ReminderSound,
+    vibrationEnabled: Boolean,
+): Boolean {
+    val channel = context.getSystemService(NotificationManager::class.java)
+        .getNotificationChannel(reminderChannelId(sound, vibrationEnabled))
+        ?: return false
+    val popupAvailable = channel.importance >= NotificationManager.IMPORTANCE_HIGH
+    val soundAvailable = sound == ReminderSound.SILENT || channel.sound != null
+    val vibrationAvailable = !vibrationEnabled || channel.shouldVibrate()
+    return popupAvailable && soundAvailable && vibrationAvailable
+}
+
+private fun appDetailsSettingsIntent(context: android.content.Context): Intent =
+    Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        "package:${context.packageName}".toUri(),
     )
+
+/** Every private OEM destination has a public per-app Settings fallback. */
+private fun launchSystemSettings(
+    context: android.content.Context,
+    launcher: androidx.activity.result.ActivityResultLauncher<Intent>,
+    preferredIntent: Intent?,
+) {
+    val fallback = appDetailsSettingsIntent(context)
+    val target = preferredIntent?.takeIf {
+        runCatching { it.resolveActivity(context.packageManager) != null }.getOrDefault(false)
+    } ?: fallback
+    runCatching { launcher.launch(target) }
+        .onFailure {
+            if (target !== fallback) {
+                runCatching { launcher.launch(fallback) }
+            }
+        }
 }

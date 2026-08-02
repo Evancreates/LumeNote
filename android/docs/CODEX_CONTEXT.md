@@ -4,7 +4,7 @@
 
 ## 一句话状态
 
-Android 1.0.27 已完成正式签名、测试与线上发布；本版恢复持久化后台更新任务，补齐 JobService 注册，并在应用回到前台时重新检查更新。`lumenote-site/index.html` 保持最终产品设计且不显示固定版本号；下载 Worker 提供标准 HTTP Range 断点续传，并通过 D1 记录匿名下载、安装激活和最近活跃数据。
+Android 1.0.28 已完成正式签名、测试与线上发布；本版按“准点、息屏弹出、声音和震动”核心能力重构首次安装及创建提醒后的权限检查，并精简厂商后台设置步骤。`lumenote-site/index.html` 保持最终产品设计且不显示固定版本号；下载 Worker 提供标准 HTTP Range 断点续传，并通过 D1 记录匿名下载、安装激活和最近活跃数据。
 
 ## 三个组成部分
 
@@ -16,17 +16,17 @@ GitHub 仓库为 <https://github.com/Evancreates/LumeNote>，采用单仓库结�
 
 ## 当前正式发布
 
-- 版本：**1.0.27 / versionCode 29**
+- 版本：**1.0.28 / versionCode 30**
 - 包名：`com.lumenote.app`
 - 产品页：<https://lumenote.haiyne.cn/>
 - 更新清单：<https://lumenote.haiyne.cn/updates/latest.json>
 - 页面稳定下载：<https://lumenote-download.haiyne.cn/LumeNote.apk>
-- APK：<https://lumenote-download.haiyne.cn/LumeNote-1.0.27.apk>
-- APK 大小：`16,372,543` bytes
-- APK SHA-256：`9F94652474456EC086246DDA4F1136C0954C981EDB46CF92C87C8A9AA826ECC0`
+- APK：<https://lumenote-download.haiyne.cn/LumeNote-1.0.28.apk>
+- APK 大小：`16,370,731` bytes
+- APK SHA-256：`45E995A6EA7D385DBE06F5918E291A0DDBED173B19C0A89FCB16FF54F6886FAA`
 - 产品页 `index.html` SHA-256：`680195FBA808242DA2C795DC1C9D1B2CCC3B49DC24A2F49DB37A7AE5108E50DB`
 
-2026-08-02 公网核验结果：线上首页与本地 `index.html` 完全一致，线上清单为 1.0.27 且只使用概括性更新文案；版本化 APK `HEAD` 返回 `200` 和正确长度，`Range: bytes=0-0` 返回 `206`、`Content-Range` 与 `Accept-Ranges: bytes`；版本化地址与稳定地址完整下载 SHA-256 均与本地正式包一致。
+2026-08-02 公网核验结果：线上清单为 1.0.28 且只使用概括性更新文案；版本化 APK `HEAD` 返回 `200` 和正确长度，`Range: bytes=0-0` 返回 `206`、`Content-Range` 与 `Accept-Ranges: bytes`；版本化地址与稳定地址完整下载 SHA-256 均与本地正式包一致。
 
 ## Android 已完成范围
 
@@ -34,7 +34,7 @@ GitHub 仓库为 <https://github.com/Evancreates/LumeNote>，采用单仓库结�
 - 本地 Room 数据与 DataStore 设置；取消可恢复，升级不做破坏性清库。
 - 自然语言解析与可编辑确认；重复提醒和完整状态流转。
 - 精确闹钟、通知动作、连续催办、前台提醒看门狗、开机与系统事件恢复。
-- 华为、荣耀、小米/REDMI/POCO、vivo/iQOO、OPPO/一加/realme 和魅族的后台保护识别、引导与设置页直达。
+- 华为、荣耀、小米/REDMI/POCO、vivo/iQOO、OPPO/一加/realme 和魅族的后台保护识别，以及通知类别、精确闹钟、锁屏全屏的首次安装最短授权与创建提醒后按需复查；三星和标准 Android 不增加多余后台设置步骤。
 - 简中 / 繁中 / 英文，浅色 / 深色 / 跟随系统，多种提醒声音。
 - HTTPS 更新清单、前台恢复检查、持久化后台检查、重复弹窗策略、APK 校验、下载与覆盖安装。
 - 后台匿名安装实例与每日活跃心跳；不收集笔记内容、账号、IP 或硬件标识。
@@ -48,8 +48,8 @@ $env:LUMENOTE_SIGNING_PROPERTIES='C:\Users\47547\Documents\LumeNote Signing\lume
 .\gradlew.bat clean testDebugUnitTest lintDebug assembleRelease "-PLUMENOTE_SIGNING_PROPERTIES=$env:LUMENOTE_SIGNING_PROPERTIES"
 ```
 
-- Android 40 项单元测试通过，0 失败、0 错误；Android Lint 0 错误；Worker 4 项测试通过。
-- 包信息：`versionName 1.0.27`、`versionCode 29`、`minSdk 26`、`targetSdk 36`。
+- Android 46 项单元测试通过，0 失败、0 错误；Android Lint 0 错误；Worker 4 项测试通过。
+- 包信息：`versionName 1.0.28`、`versionCode 30`、`minSdk 26`、`targetSdk 36`。
 - APK Signature Scheme v2 验证通过。
 - 签名证书：`CN=LumeNote, OU=Mobile, O=Haiyne, L=Shenzhen, ST=Guangdong, C=CN`。
 - 证书 SHA-256：`E455E42BDA601B6CC9275F422BAE55B87D0B94214B6D0BF9E5999F0DC76EA50D`。

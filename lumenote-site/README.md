@@ -1,6 +1,6 @@
 # LumeNote 产品页与下载站
 
-这是 <https://lumenote.haiyne.cn/> 的静态产品页。当前正式版为 **1.0.27 / versionCode 29**。
+这是 <https://lumenote.haiyne.cn/> 的静态产品页。当前正式版为 **1.0.28 / versionCode 30**。
 
 ## 最终设计状态
 
@@ -16,9 +16,9 @@
 
 - 产品页与更新清单：Cloudflare Pages `lumenote`
 - 页面稳定下载地址：`https://lumenote-download.haiyne.cn/LumeNote.apk`
-- 当前不可变安装包：`https://lumenote-download.haiyne.cn/LumeNote-1.0.27.apk`
+- 当前不可变安装包：`https://lumenote-download.haiyne.cn/LumeNote-1.0.28.apk`
 - Range Worker：相邻目录 `../lumenote-download-worker`
-- 当前 APK SHA-256：`9F94652474456EC086246DDA4F1136C0954C981EDB46CF92C87C8A9AA826ECC0`
+- 当前 APK SHA-256：`45E995A6EA7D385DBE06F5918E291A0DDBED173B19C0A89FCB16FF54F6886FAA`
 
 Worker 负责标准 `206 Partial Content`，支持浏览器断点续传。不要把面向用户的 APK 链接改回 Pages 目录或 GitHub Releases。
 
