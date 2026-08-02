@@ -4,7 +4,7 @@
 
 ## 一句话状态
 
-Android 1.0.28 已完成正式签名、测试与线上发布；本版按“准点、息屏弹出、声音和震动”核心能力重构首次安装及创建提醒后的权限检查，并精简厂商后台设置步骤。`lumenote-site/index.html` 保持最终产品设计且不显示固定版本号；下载 Worker 提供标准 HTTP Range 断点续传，并通过 D1 记录匿名下载、安装激活和最近活跃数据。
+Android 1.0.29 已完成正式签名、测试与线上发布；本版优化首次安装后的后台权限说明与二次确认，同时保持原有厂商设置页跳转。`lumenote-site/index.html` 保持最终产品设计且不显示固定版本号；下载 Worker 提供标准 HTTP Range 断点续传，并通过 D1 记录匿名下载、安装激活和最近活跃数据。
 
 ## 三个组成部分
 
@@ -16,17 +16,17 @@ GitHub 仓库为 <https://github.com/Evancreates/LumeNote>，采用单仓库结�
 
 ## 当前正式发布
 
-- 版本：**1.0.28 / versionCode 30**
+- 版本：**1.0.29 / versionCode 31**
 - 包名：`com.lumenote.app`
 - 产品页：<https://lumenote.haiyne.cn/>
 - 更新清单：<https://lumenote.haiyne.cn/updates/latest.json>
 - 页面稳定下载：<https://lumenote-download.haiyne.cn/LumeNote.apk>
-- APK：<https://lumenote-download.haiyne.cn/LumeNote-1.0.28.apk>
-- APK 大小：`16,370,731` bytes
-- APK SHA-256：`45E995A6EA7D385DBE06F5918E291A0DDBED173B19C0A89FCB16FF54F6886FAA`
+- APK：<https://lumenote-download.haiyne.cn/LumeNote-1.0.29.apk>
+- APK 大小：`16,373,295` bytes
+- APK SHA-256：`25BCADE0830F3605AA8180A88B0C05FE086A6B0DA8581C69B4797BBBE341815E`
 - 产品页 `index.html` SHA-256：`680195FBA808242DA2C795DC1C9D1B2CCC3B49DC24A2F49DB37A7AE5108E50DB`
 
-2026-08-02 公网核验结果：线上清单为 1.0.28 且只使用概括性更新文案；版本化 APK `HEAD` 返回 `200` 和正确长度，`Range: bytes=0-0` 返回 `206`、`Content-Range` 与 `Accept-Ranges: bytes`；版本化地址与稳定地址完整下载 SHA-256 均与本地正式包一致。
+2026-08-03 公网核验结果：线上清单为 1.0.29 且只使用概括性更新文案；版本化 APK `HEAD` 返回 `200` 和正确长度，`Range: bytes=0-0` 返回 `206`、`Content-Range` 与 `Accept-Ranges: bytes`；版本化地址与稳定地址完整下载 SHA-256 均与本地正式包一致。
 
 ## Android 已完成范围
 
@@ -41,7 +41,7 @@ GitHub 仓库为 <https://github.com/Evancreates/LumeNote>，采用单仓库结�
 
 ## 验证证据
 
-2026-08-02 完整执行：
+2026-08-03 完整执行：
 
 ```powershell
 $env:LUMENOTE_SIGNING_PROPERTIES='C:\Users\47547\Documents\LumeNote Signing\lumenote-production-signing.properties'
@@ -49,7 +49,7 @@ $env:LUMENOTE_SIGNING_PROPERTIES='C:\Users\47547\Documents\LumeNote Signing\lume
 ```
 
 - Android 46 项单元测试通过，0 失败、0 错误；Android Lint 0 错误；Worker 4 项测试通过。
-- 包信息：`versionName 1.0.28`、`versionCode 30`、`minSdk 26`、`targetSdk 36`。
+- 包信息：`versionName 1.0.29`、`versionCode 31`、`minSdk 26`、`targetSdk 36`。
 - APK Signature Scheme v2 验证通过。
 - 签名证书：`CN=LumeNote, OU=Mobile, O=Haiyne, L=Shenzhen, ST=Guangdong, C=CN`。
 - 证书 SHA-256：`E455E42BDA601B6CC9275F422BAE55B87D0B94214B6D0BF9E5999F0DC76EA50D`。

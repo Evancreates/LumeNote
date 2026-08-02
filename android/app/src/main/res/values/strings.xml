@@ -12,8 +12,9 @@
   <string name="exact_alarm_permission_message">允许“闹钟和提醒”后，系统会在你设定的时间准点提醒。</string>
   <string name="full_screen_permission_title">允许锁屏亮屏提醒</string>
   <string name="full_screen_permission_message">请允许全屏提醒，确保息屏时提醒仍会亮屏弹出。</string>
-  <string name="permission_guide_progress">提醒权限设置 · %1$d/%2$d</string>
   <string name="permission_guide_later">稍后</string>
+  <string name="permission_guide_go_to_settings">去设置</string>
+  <string name="permission_guide_ignore">忽略</string>
 
   <string name="tab_today">今日</string>
   <string name="tab_schedule">计划</string>
@@ -264,8 +265,11 @@
   <string name="full_screen_reminder_title">锁屏弹窗受限</string>
   <string name="full_screen_reminder_description">允许全屏提醒，确保息屏时也能醒目显示</string>
   <string name="system_requirement_completed">我已开启</string>
-  <string name="oem_startup_title">让提醒稳定送达</string>
-  <string name="oem_startup_message">请在应用设置中允许荧光笔记自启动和后台运行。</string>
+  <string name="oem_startup_title">允许后台运行以接收提醒</string>
+  <string name="oem_startup_message">为准时接收提醒，请在系统设置中允许荧光笔记自启动、后台活动及关联启动。</string>
+  <string name="oem_startup_privacy_note">荧光笔记仅在你设定的时刻发送提醒，不在后台频繁活动，不收集隐私，不上传数据，不额外耗电。</string>
+  <string name="background_permission_warning_title">后台权限未开启</string>
+  <string name="background_permission_warning_message">提醒将无法准时推送。</string>
   <string name="oem_startup_message_huawei">请关闭荧光笔记的“自动管理”，再开启“自启动、关联启动、后台活动”；若系统没有这些开关，直接返回即可。</string>
   <string name="oem_startup_message_honor">请关闭荧光笔记的“自动管理”，再开启“自启动、关联启动、后台活动”。</string>
   <string name="oem_startup_message_xiaomi">请为荧光笔记开启“自启动”，并将后台运行设为“无限制”。</string>
